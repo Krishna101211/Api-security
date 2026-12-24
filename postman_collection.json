@@ -1,0 +1,400 @@
+{
+  "info": {
+    "name": "Secure URL Shortener API",
+    "description": "Run the requests from top to bottom. 'Login' saves the token into {{token}} and 'Create short URL' saves the code into {{short_code}} for the requests after them. Every request sends the token unless its name says otherwise.\n\nThe two 'Register' requests return 409 on a second run, because the usernames already exist. That is expected; carry on with the next request.\n\nTo see the 307 redirect itself, turn off Settings > 'Automatically follow redirects' in Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "token_second_user",
+      "value": ""
+    },
+    {
+      "key": "short_code",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Register (201)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"demo_alice\",\n  \"password\": \"demo-password-alice\"\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Login, saves the token (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"demo_alice\",\n  \"password\": \"demo-password-alice\"\n}"
+        }
+      }
+    },
+    {
+      "name": "3. Create short URL (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('short_code', pm.response.json().short_code);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/shorten",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"https://example.com/products/electronics/mobile/iphone\"\n}"
+        }
+      }
+    },
+    {
+      "name": "4. Redirect, no token needed (307)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "url": "{{base_url}}/{{short_code}}"
+      }
+    },
+    {
+      "name": "5. Link details and click count (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/urls/{{short_code}}"
+      }
+    },
+    {
+      "name": "6. Link details without a token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "url": "{{base_url}}/api/urls/{{short_code}}"
+      }
+    },
+    {
+      "name": "7. Register a second user (201)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"demo_bob\",\n  \"password\": \"demo-password-bob\"\n}"
+        }
+      }
+    },
+    {
+      "name": "8. Login as the second user, saves their token (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token_second_user', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"demo_bob\",\n  \"password\": \"demo-password-bob\"\n}"
+        }
+      }
+    },
+    {
+      "name": "9. Second user reads the first user's link (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token_second_user}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{base_url}}/api/urls/{{short_code}}"
+      }
+    },
+    {
+      "name": "10. Second user deletes the first user's link (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token_second_user}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "url": "{{base_url}}/api/urls/{{short_code}}"
+      }
+    },
+    {
+      "name": "11. Unknown code (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "url": "{{base_url}}/zzzzzzz"
+      }
+    },
+    {
+      "name": "12. Dangerous scheme rejected (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 422', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/shorten",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"javascript:alert(1)\"\n}"
+        }
+      }
+    },
+    {
+      "name": "13. Internal address rejected (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 422', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/shorten",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"http://169.254.169.254/latest/meta-data/\"\n}"
+        }
+      }
+    },
+    {
+      "name": "14. Hidden destination rejected (422)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/shorten",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"https://google.com@evil.example/login\"\n}"
+        }
+      }
+    },
+    {
+      "name": "15. SQL injection attempt in code (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/urls/' OR '1'='1"
+      }
+    },
+    {
+      "name": "16. Owner deletes the link (204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/api/urls/{{short_code}}"
+      }
+    },
+    {
+      "name": "17. Rate limit: send this 11 times in a minute (429)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/shorten",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"https://example.com/rate-limit-test\"\n}"
+        }
+      }
+    }
+  ]
+}
